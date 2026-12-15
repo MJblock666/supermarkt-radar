@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>荷兰超市比价</title>
+<meta name="claude:search" content="A price comparison site for Dutch supermarkets: one page with this week's offers from Jumbo, ALDI, Hoogvliet, Dirk and DekaMarkt, and a product search across ten chains including Albert Heijn that ranks shops by price per kilo or litre. People pick favourite shops and priority categories such as soups or meat, which are shown first. Styled like a bright supermarket folder with yellow price stickers, in Chinese, Dutch or English.">
+<meta name="description" content="荷兰超市每周促销一页看完，Jumbo、AH、ALDI、Hoogvliet 等商品单价比价。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#deals" aria-label="home">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 12h4l4 17h16l4-12H13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="34" r="2.6" fill="currentColor"/><circle cx="28" cy="34" r="2.6" fill="currentColor"/><path d="M21 4l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#e5361b"/></svg></span>
+      <span class="name" data-t="brand">荷兰超市比价</span>
+    </a>
+    <nav class="tabs" aria-label="views">
+      <a href="#deals" data-view="deals" data-t="nav.deals">每周促销</a>
+      <a href="#compare" data-view="compare" data-t="nav.compare">比价搜索</a>
+      <a href="#prefs" data-view="prefs" data-t="nav.prefs">我的偏好</a>
+    </nav>
+    <div class="lang" role="group" aria-label="language">
+      <button type="button" data-lang="zh">中</button><button type="button" data-lang="nl">NL</button><button type="button" data-lang="en">EN</button>
+    </div>
+  </div>
+  <div class="wrap hero" id="hero">
+    <h1 id="headline" data-t="loading">正在载入本周数据…</h1>
+    <p id="subline" class="subline"></p>
+    <div id="progress" class="progress" hidden><i></i><span></span></div>
+  </div>
+</header>
+
+<main>
+  <!-- Weekly deals -->
+  <section id="v-deals" class="view" hidden>
+    <div class="filters wrap">
+      <div class="row search">
+        <label class="sr" for="dq" data-t="deals.search">在促销里搜索</label>
+        <input id="dq" type="search" autocomplete="off" placeholder="搜索促销：soep、kip、可乐…" data-tp="deals.ph">
+        <select id="dsort" aria-label="sort">
+          <option value="prio" data-t="sort.prio">按我的优先</option>
+          <option value="pct" data-t="sort.pct">折扣最大</option>
+          <option value="price" data-t="sort.price">价格最低</option>
+          <option value="end" data-t="sort.end">即将结束</option>
+        </select>
+        <div class="seg" role="group" aria-label="group">
+          <button type="button" id="gcat" data-t="group.cat">按分类</button><button type="button" id="gstore" data-t="group.store">按超市</button>
+        </div>
+      </div>
+      <div class="row chips hs" id="dstores" aria-label="stores"></div>
+      <div class="row chips hs" id="dcats" aria-label="categories"></div>
+    </div>
+    <div class="wrap" id="dgrid"></div>
+  </section>
+
+  <!-- Compare -->
+  <section id="v-compare" class="view" hidden>
+    <div class="wrap cmp-head">
+      <form id="cform" class="bigsearch" autocomplete="off">
+        <label class="sr" for="cq" data-t="cmp.search">搜索商品</label>
+        <input id="cq" type="search" placeholder="输入商品：番茄汤、鸡胸肉、melk…" data-tp="cmp.ph">
+        <button type="submit" data-t="cmp.go">比价</button>
+      </form>
+      <p class="hint" id="chint"></p>
+      <div class="row chips hs" id="cstores" aria-label="stores"></div>
+      <div class="row tools">
+        <label class="check"><input type="checkbox" id="cpromo"> <span data-t="cmp.promo">只看促销中</span></label>
+        <select id="csort" aria-label="sort">
+          <option value="unit" data-t="sort.unit">按单价（每公斤/升）</option>
+          <option value="price" data-t="sort.price2">按售价</option>
+        </select>
+      </div>
+    </div>
+    <div class="wrap" id="cmp"></div>
+  </section>
+
+  <!-- Preferences -->
+  <section id="v-prefs" class="view" hidden>
+    <div class="wrap prefs">
+      <div class="panel">
+        <h2 data-t="prefs.cats">优先分类</h2>
+        <p class="note" data-t="prefs.cats.note">选中的分类会排在促销页最前面，并在比价里优先显示。按点选顺序排列。</p>
+        <div class="chips big" id="pcats"></div>
+      </div>
+      <div class="panel">
+        <h2 data-t="prefs.stores">我的超市</h2>
+        <p class="note" data-t="prefs.stores.note">勾选你常去的超市；用箭头调整顺序，排在前面的优先显示。</p>
+        <ol class="storelist" id="pstores"></ol>
+        <button type="button" class="ghost" id="preset" data-t="prefs.reset">恢复默认（Jumbo → AH → ALDI → Hoogvliet）</button>
+      </div>
+      <div class="panel wide">
+        <h2 data-t="prefs.data">数据来源</h2>
+        <div class="scroll"><table class="src" id="psrc"></table></div>
+        <p class="note" data-t="prefs.data.note">“官网直采”= 直接读取超市官网；“开放数据”= Checkjebon.nl 开放数据集（MIT），只有常规价格。AH 和 Hoogvliet 会拦截云服务器，在家里的电脑上运行 python -m scraper --home 即可抓到它们的本周促销（见 README）。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p data-t="foot">价格以超市官网为准。本站与任何超市无关，仅做比价参考。</p>
+    <p id="updated"></p>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

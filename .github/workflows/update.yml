@@ -1,0 +1,73 @@
+# Scrape the shops every morning and publish the site on GitHub Pages.
+# One-time setup: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Update prices and deploy
+
+on:
+  schedule:
+    - cron: "23 4 * * *" # every day 04:23 UTC = 05:23 Dutch winter time
+  workflow_dispatch: # "Run workflow" button
+  push: # e.g. after you pushed AH / Hoogvliet offers scraped at home
+    branches: [main]
+    paths: ["site/**", "scraper/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow (turns offer photos into small WebP thumbnails)
+        run: pip install pillow
+
+      # Offer photos (site/data/img) are not kept in git, so the repository stays small;
+      # the cache carries them from one run to the next. Missing ones fall back to the shop's own picture.
+      - uses: actions/cache@v4
+        with:
+          path: site/data/img
+          key: offer-photos-${{ github.run_id }}
+          restore-keys: offer-photos-
+
+      # AH and Hoogvliet block cloud servers, so they are not scraped here (no --home):
+      # they keep the offers you last pushed from home until those expire.
+      - name: Scrape
+        if: github.event_name != 'push'
+        run: python -m scraper
+
+      - name: Keep this week's offers in the repository
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/meta.json site/data/promos.json
+          # the big price lists only once a week (and on manual runs), to keep the repository small
+          if [ "$(date -u +%u)" = "1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            git add site/data/products
+          fi
+          git diff --cached --quiet || git commit -m "Offers of $(date -u +%F)"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
