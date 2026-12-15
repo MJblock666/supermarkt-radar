@@ -75,7 +75,7 @@ const T = {
     all: '全部', mine: '我的超市', star: '优先', showAll: n => `显示全部 ${n} 个`, more: '去官网看',
     dealsHead: '全荷兰本周促销，一页看完',
     dealsSub: (n, k, pr, upd) => `<b>${n}</b> 个促销，来自 <b>${k}</b> 家超市${pr ? ` · 你的优先：${pr}` : ''} · 更新于 ${upd}`,
-    missing: names => `${names} 的本周促销暂未收录：它的官网拦截了我们的数据服务器。`,
+    missing: (names, n) => `${names} 的本周促销暂未收录：${n > 1 ? '它们' : '它'}的官网拦截了我们的数据服务器。`,
     kpiDeals: '个促销', kpiStores: '家超市', kpiPrio: '在你的优先分类', kpiBest: '本周最大折扣',
     cmpHead: '同一样东西，哪家最便宜？', cmpSub: (n, k) => `<b>${n}</b> 件商品 · ${k} 家超市 · 按每公斤 / 每升单价排序`,
     prefsHead: '常去的超市，在意的分类，排在最前', prefsSub: '促销页和比价都会按你的顺序显示。设置只保存在这台设备的浏览器里。',
@@ -105,7 +105,7 @@ const T = {
     all: 'Alles', mine: 'Mijn winkels', star: 'favoriet', showAll: n => `Toon alle ${n}`, more: 'naar de folder',
     dealsHead: 'Alle aanbiedingen van deze week, op één pagina',
     dealsSub: (n, k, pr, upd) => `<b>${n}</b> aanbiedingen van <b>${k}</b> supermarkten${pr ? ` · jouw favorieten: ${pr}` : ''} · bijgewerkt ${upd}`,
-    missing: names => `Nog geen aanbiedingen van ${names}: hun site blokkeert onze server.`,
+    missing: (names, n) => `Nog geen aanbiedingen van ${names}: ${n > 1 ? 'hun sites blokkeren' : 'de site blokkeert'} onze server.`,
     kpiDeals: 'aanbiedingen', kpiStores: 'supermarkten', kpiPrio: 'in jouw favorieten', kpiBest: 'hoogste korting',
     cmpHead: 'Waar is het het goedkoopst?', cmpSub: (n, k) => `<b>${n}</b> producten · ${k} winkels · op prijs per kilo of liter`,
     prefsHead: 'Jouw winkels en categorieën eerst', prefsSub: 'Instellingen blijven alleen in deze browser.',
@@ -134,7 +134,7 @@ const T = {
     all: 'All', mine: 'My shops', star: 'priority', showAll: n => `Show all ${n}`, more: 'open folder',
     dealsHead: 'Every Dutch supermarket deal this week, on one page',
     dealsSub: (n, k, pr, upd) => `<b>${n}</b> deals from <b>${k}</b> supermarkets${pr ? ` · your priorities: ${pr}` : ''} · updated ${upd}`,
-    missing: names => `No deals from ${names} yet: their site blocks our server.`,
+    missing: (names, n) => `No deals from ${names} yet: ${n > 1 ? 'their sites block' : 'its site blocks'} our server.`,
     kpiDeals: 'deals', kpiStores: 'supermarkets', kpiPrio: 'in your priorities', kpiBest: 'top discount',
     cmpHead: 'Where is it cheapest?', cmpSub: (n, k) => `<b>${n}</b> products · ${k} shops · ranked by price per kg or litre`,
     prefsHead: 'Your shops and categories first', prefsSub: 'Settings stay in this browser only.',
@@ -418,7 +418,7 @@ ${best ? `<div class="kpi wide"><b>-${best.pct}%</b><span>${esc(t('kpiBest'))} �
   // shops the user cares about that have no offers this week (AH blocks cloud servers): say so instead of hiding it
   const gone = S.prefs.mine.filter(id => S.stores.some(s => s.id === id) && !S.promos.some(p => p.s === id));
   if (gone.length && (!D.stores.length || D.stores.some(id => gone.includes(id)))) {
-    out.push(`<p class="notice"><span>${esc(t('missing', gone.map(id => store(id).name).join(S.lang === 'zh' ? '、' : ', ')))}</span>${gone.map(id => store(id).promoUrl
+    out.push(`<p class="notice"><span>${esc(t('missing', gone.map(id => store(id).name).join(S.lang === 'zh' ? '、' : ', '), gone.length))}</span>${gone.map(id => store(id).promoUrl
       ? `<a href="${esc(safeUrl(store(id).promoUrl))}" target="_blank" rel="noopener">${esc(store(id).name)} ${esc(t('more'))} ↗</a>` : '').join('')}</p>`);
   }
   if (!list.length) out.push(`<p class="empty">${esc(t('empty'))}</p>`);
