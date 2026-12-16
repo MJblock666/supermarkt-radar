@@ -4,22 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>荷兰超市比价</title>
-<meta name="claude:search" content="A price comparison site for Dutch supermarkets: one page with this week's offers from Jumbo, ALDI, Hoogvliet, Dirk and DekaMarkt, and a product search across ten chains including Albert Heijn that ranks shops by price per kilo or litre. People pick favourite shops and priority categories such as soups or meat, which are shown first. Styled like a bright supermarket folder with yellow price stickers, in Chinese, Dutch or English.">
-<meta name="description" content="荷兰超市每周促销一页看完，Jumbo、AH、ALDI、Hoogvliet 等商品单价比价。">
+<meta name="claude:search" content="A price tracker for Dutch supermarkets: one page with this week's offers from Jumbo, ALDI, Hoogvliet, Dirk and DekaMarkt, a product search across ten chains ranked by price per kilo or litre, and a daily price history with a chart for every product. A market page shows a supermarket price index like a stock index, with each shop as a small chart, category gains and losses, and the week's biggest movers. People pick priority shops and categories, such as soups or meat, right on the offers page. Set like a financial newspaper on pink paper, in Chinese, Dutch or English.">
+<meta name="description" content="荷兰超市每周促销一页看完，每天记录商品价格，每件商品都有价格走势图，还有超市物价大盘。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
+<header class="mast">
   <div class="wrap bar">
-    <a class="brand" href="#deals" aria-label="home">
-      <span class="logo" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 12h4l4 17h16l4-12H13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="34" r="2.6" fill="currentColor"/><circle cx="28" cy="34" r="2.6" fill="currentColor"/><path d="M21 4l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#e5361b"/></svg></span>
-      <span class="name" data-t="brand">荷兰超市比价</span>
+    <a class="brand" href="#deals">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="6" fill="var(--ink)"/><path d="M7 21.5l5.5-6 4.5 4 8-9" fill="none" stroke="var(--bg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="10.5" r="2.6" fill="var(--tag)"/></svg>
+      <span data-t="brand">荷兰超市比价</span>
     </a>
     <nav class="tabs" aria-label="views">
       <a href="#deals" data-view="deals" data-t="nav.deals">每周促销</a>
+      <a href="#market" data-view="market" data-t="nav.market">物价大盘</a>
       <a href="#compare" data-view="compare" data-t="nav.compare">比价搜索</a>
       <a href="#prefs" data-view="prefs" data-t="nav.prefs">我的偏好</a>
     </nav>
@@ -27,18 +28,23 @@
       <button type="button" data-lang="zh">中</button><button type="button" data-lang="nl">NL</button><button type="button" data-lang="en">EN</button>
     </div>
   </div>
-  <div class="wrap hero" id="hero">
-    <h1 id="headline" data-t="loading">正在载入本周数据…</h1>
-    <p id="subline" class="subline"></p>
-    <div id="progress" class="progress" hidden><i></i><span></span></div>
-  </div>
 </header>
+
+<div class="wrap hero" id="hero">
+  <h1 id="headline" data-t="loading">正在载入本周数据…</h1>
+  <p id="subline" class="subline"></p>
+  <div id="progress" class="progress" hidden><i></i><span></span></div>
+</div>
 
 <main>
   <!-- Weekly deals -->
   <section id="v-deals" class="view" hidden>
+    <div class="wrap">
+      <div class="prio" id="prio"></div>
+      <div class="prio-panel" id="prioPanel" hidden></div>
+    </div>
     <div class="filters wrap">
-      <div class="row search">
+      <div class="row">
         <label class="sr" for="dq" data-t="deals.search">在促销里搜索</label>
         <input id="dq" type="search" autocomplete="off" placeholder="搜索促销：soep、kip、可乐…" data-tp="deals.ph">
         <select id="dsort" aria-label="sort">
@@ -51,10 +57,39 @@
           <button type="button" id="gcat" data-t="group.cat">按分类</button><button type="button" id="gstore" data-t="group.store">按超市</button>
         </div>
       </div>
-      <div class="row chips hs" id="dstores" aria-label="stores"></div>
-      <div class="row chips hs" id="dcats" aria-label="categories"></div>
+      <div class="row hs" id="dstores" aria-label="stores"></div>
+      <div class="row hs" id="dcats" aria-label="categories"></div>
     </div>
     <div class="wrap" id="dgrid"></div>
+  </section>
+
+  <!-- Market index -->
+  <section id="v-market" class="view" hidden>
+    <div class="wrap">
+      <div class="figs" id="mfigs"></div>
+      <div class="ctrl">
+        <div class="seg" role="group" aria-label="range" id="mrange">
+          <button type="button" data-r="30" data-t="r.30">1个月</button><button type="button" data-r="91" data-t="r.91">3个月</button><button type="button" data-r="365" data-t="r.365">1年</button><button type="button" data-r="0" data-t="r.0">全部</button>
+        </div>
+        <button type="button" class="btn ghost" id="mtable" aria-pressed="false" data-t="table">表格</button>
+      </div>
+      <figure class="chart big" id="mchart" tabindex="0"></figure>
+      <div class="tablebox" id="mtablebox" hidden></div>
+
+      <div class="mh"><h2 data-t="m.breadth">每天有多少商品涨价、降价</h2><p id="mbreadthNote"></p></div>
+      <div class="legend"><span><i class="up"></i><span data-t="m.ups">涨价</span></span><span><i class="down"></i><span data-t="m.downs">降价</span></span></div>
+      <figure class="chart" id="mbreadth" style="height:180px"></figure>
+
+      <div class="mh"><h2 data-t="m.shops">各家超市</h2><p data-t="m.shopsNote">实线是这家超市，虚线是整体大盘；起点都按 100 算。</p></div>
+      <div class="multi" id="mshops"></div>
+
+      <div class="mh"><h2 data-t="m.cats">各品类涨跌</h2><p id="mcatsNote"></p></div>
+      <div class="cbars" id="mcats"></div>
+
+      <div class="mh"><h2 data-t="m.movers">本周涨跌最多的商品</h2><p id="mmoversNote"></p></div>
+      <div class="movers"><div><h3 data-t="m.rise">涨价最多</h3><ol class="mv" id="mup"></ol></div><div><h3 data-t="m.fall">降价最多</h3><ol class="mv" id="mdown"></ol></div></div>
+      <p class="note" data-t="m.method" style="margin-top:28px">大盘 = 各超市物价指数的等权平均。每家超市的指数在每次读到新价格时，取前后两次都在售的商品的价格变化的几何平均，逐日连乘（Jevons 链式指数）。价格变成原来 3 倍以上或三分之一以下的，多半是换了规格，不计入。开放数据停更的超市，停更 14 天后不再计入。</p>
+    </div>
   </section>
 
   <!-- Compare -->
@@ -66,7 +101,7 @@
         <button type="submit" data-t="cmp.go">比价</button>
       </form>
       <p class="hint" id="chint"></p>
-      <div class="row chips hs" id="cstores" aria-label="stores"></div>
+      <div class="row hs" id="cstores" aria-label="stores"></div>
       <div class="row tools">
         <label class="check"><input type="checkbox" id="cpromo"> <span data-t="cmp.promo">只看促销中</span></label>
         <select id="csort" aria-label="sort">
@@ -74,6 +109,7 @@
           <option value="price" data-t="sort.price2">按售价</option>
         </select>
       </div>
+      <p class="note" id="cstale"></p>
     </div>
     <div class="wrap" id="cmp"></div>
   </section>
@@ -90,16 +126,36 @@
         <h2 data-t="prefs.stores">我的超市</h2>
         <p class="note" data-t="prefs.stores.note">勾选你常去的超市；用箭头调整顺序，排在前面的优先显示。</p>
         <ol class="storelist" id="pstores"></ol>
-        <button type="button" class="ghost" id="preset" data-t="prefs.reset">恢复默认（Jumbo → AH → ALDI → Hoogvliet）</button>
+        <button type="button" class="btn ghost" id="preset" data-t="prefs.reset">恢复默认（Jumbo → AH → ALDI → Hoogvliet）</button>
       </div>
       <div class="panel wide">
         <h2 data-t="prefs.data">数据来源</h2>
         <div class="scroll"><table class="src" id="psrc"></table></div>
-        <p class="note" data-t="prefs.data.note">“官网直采”= 直接读取超市官网；“开放数据”= Checkjebon.nl 开放数据集（MIT），只有常规价格。AH 和 Hoogvliet 会拦截云服务器，在家里的电脑上运行 python -m scraper --home 即可抓到它们的本周促销（见 README）。</p>
+        <p class="note" data-t="prefs.data.note">“官网直采”= 直接读取超市官网；“开放数据”= Checkjebon.nl 开放数据集（MIT），只有常规价格。</p>
       </div>
     </div>
   </section>
 </main>
+
+<dialog class="pd" id="pd" aria-labelledby="pdTitle">
+  <div class="pd-in">
+    <div class="pd-top">
+      <span class="thumb" id="pdPic"></span>
+      <div><p id="pdMeta"></p><h2 id="pdTitle"></h2><p id="pdSub"></p></div>
+      <button type="button" class="pd-x" id="pdClose" aria-label="close">×</button>
+    </div>
+    <div class="figs" id="pdFigs"></div>
+    <div class="ctrl">
+      <div class="seg" role="group" aria-label="range" id="pdRange">
+        <button type="button" data-r="91" data-t="r.91">3个月</button><button type="button" data-r="365" data-t="r.365">1年</button><button type="button" data-r="0" data-t="r.0">全部</button>
+      </div>
+      <div class="legend" id="pdLegend"></div>
+    </div>
+    <figure class="chart" id="pdChart" tabindex="0"></figure>
+    <p class="note" id="pdNote"></p>
+    <details id="pdLog"><summary data-t="pd.log">价格记录</summary><div class="tablebox" id="pdTable"></div></details>
+  </div>
+</dialog>
 
 <footer class="foot">
   <div class="wrap">

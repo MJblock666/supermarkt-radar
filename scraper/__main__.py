@@ -7,6 +7,9 @@
     python -m scraper --no-photos          # skip saving offer photos (data/img/)
     python -m scraper --bundle             # only pack the saved photos into a few
                                            # files, for hosts with a file limit
+    python -m scraper --backfill ../checkjebon   # rebuild the price history from a clone
+                                           # of github.com/supermarkt/checkjebon
+    python -m scraper --index              # only rebuild the market index from the history
 
 AH and Hoogvliet block data-centre addresses, so their live offers are only
 read with --home, i.e. when you run this on your own computer at home.
@@ -26,7 +29,7 @@ import traceback
 from .categories import NameModel, category_table, classify_name
 from .stores import aldi, detailresults, jumbo, opendata
 from .stores import ah, hoogvliet
-from . import images
+from . import history, images
 
 log = logging.getLogger("scraper")
 
@@ -145,6 +148,7 @@ def run(only: set[str] | None, out_dir: str, home: bool = False, photos: bool = 
     stores_meta = []
     all_promos: list[dict] = []
     fresh_products: dict[str, list[dict]] = {}
+    sources: dict[str, str] = {}
     failures = 0
 
     for shop in SHOPS:
@@ -212,6 +216,7 @@ def run(only: set[str] | None, out_dir: str, home: bool = False, photos: bool = 
         all_promos.extend(fresh + kept)
         if products:
             fresh_products[sid] = products
+            sources[sid] = product_source
 
         info.update({
             "products": len(products) or prev.get("products", 0),
@@ -235,6 +240,7 @@ def run(only: set[str] | None, out_dir: str, home: bool = False, photos: bool = 
             if not p.get("path"):
                 p["cat"] = classify_name(f"{p['name']} {p.get('brand') or ''}", model)
         _write(os.path.join(out_dir, "products", f"{sid}.json"), pack_products(sid, products))
+        history.update(out_dir, sid, products, sources[sid], today)
     for p in all_promos:
         if p.get("nc"):
             p["cat"] = classify_name(f"{p.get('title', '')} {p.get('sub', '')}", model)
@@ -242,14 +248,51 @@ def run(only: set[str] | None, out_dir: str, home: bool = False, photos: bool = 
     order = {s["id"]: i for i, s in enumerate(SHOPS)}
     all_promos.sort(key=lambda p: (order.get(p["s"], 99), -(p.get("pct") or 0)))
     _write(promos_path, all_promos)
+    _stamp(stores_meta, history.market(out_dir, today, [s["id"] for s in SHOPS]))
     _write(meta_path, {
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
         "stores": stores_meta,
         "categories": category_table(),
         "sources": {"opendata": opendata.SOURCE},
+        "historyEpoch": history.EPOCH.isoformat(),
     })
     log.info("wrote %d promotions, %d shops -> %s", len(all_promos), len(stores_meta), out_dir)
     return failures
+
+
+def _stamp(stores_meta: list[dict], idx: dict | None) -> None:
+    """Each shop's price date: the last day its price list changed (long ago for open data that stopped)."""
+    for s in stores_meta:
+        h = (idx or {}).get("shops", {}).get(s["id"])
+        if h:
+            s["pricesAsOf"] = history.date_of(h["last"]).isoformat()
+
+
+def reindex(out_dir: str) -> dict | None:
+    """Rebuild the market index and put the price dates into meta.json."""
+    idx = history.market(out_dir, _today(), [s["id"] for s in SHOPS])
+    meta_path = os.path.join(out_dir, "meta.json")
+    meta = _read(meta_path, None)
+    if meta:
+        _stamp(meta.get("stores", []), idx)
+        meta["historyEpoch"] = history.EPOCH.isoformat()
+        _write(meta_path, meta)
+    return idx
+
+
+def backfill(repo: str, out_dir: str) -> int:
+    """Price history from every daily version of the open data set, then today's product lists."""
+    aliases = {s["id"]: s["fallback"] for s in SHOPS if s.get("fallback")}
+    aliases["jumbo"] = "jumbo"  # the open data has Jumbo too, until our own Jumbo readings start
+    current = {}
+    for s in _read(os.path.join(out_dir, "meta.json"), {}).get("stores", []):
+        d = _read(os.path.join(out_dir, "products", f"{s['id']}.json"), None)
+        if d and s.get("updated") and s.get("productSource"):
+            when = dt.datetime.fromisoformat(s["updated"]).astimezone(dt.timezone(dt.timedelta(hours=1))).date().isoformat()
+            current[s["id"]] = (when, s["productSource"], history.unpack(d))
+    n = history.backfill(out_dir, repo, aliases, current)
+    reindex(out_dir)
+    return n
 
 
 def main(argv=None) -> int:
@@ -260,11 +303,18 @@ def main(argv=None) -> int:
     ap.add_argument("--no-photos", action="store_true", help="do not download offer photos (img/ next to the data)")
     ap.add_argument("--bundle", action="store_true", help="scrape nothing: pack the saved offer photos into a few JSON files "
                     "(img/pack-*.json), for hosts that limit the number of files, such as a Claude artifact")
+    ap.add_argument("--backfill", metavar="CHECKJEBON_CLONE", help="scrape nothing: rebuild the price history (data/history) "
+                    "from a git clone of github.com/supermarkt/checkjebon, one reading per daily version of its data")
+    ap.add_argument("--index", action="store_true", help="scrape nothing: only rebuild the market index (data/history/index.json)")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(asctime)s %(name)-9s %(message)s", datefmt="%H:%M:%S")
     if a.bundle:
         return 0 if images.bundle(a.out) else 1
+    if a.backfill:
+        return 0 if backfill(a.backfill, a.out) else 1
+    if a.index:
+        return 0 if reindex(a.out) else 1
     only = set(a.only.split(",")) if a.only else None
     failures = run(only, a.out, home=a.home, photos=not a.no_photos)
     return 0 if failures < len(SHOPS) else 1

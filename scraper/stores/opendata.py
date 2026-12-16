@@ -26,13 +26,16 @@ def _load() -> list:
     return _cache
 
 
-def products(store_id: str, *, alias: str | None = None) -> list[dict]:
-    """Products of one shop from the open data set ([] if unavailable)."""
-    try:
-        data = _load()
-    except Exception as e:  # noqa: BLE001
-        log.warning("open data unavailable: %s", e)
-        return []
+def products(store_id: str, *, alias: str | None = None, data: list | None = None, light: bool = False) -> list[dict]:
+    """Products of one shop from the open data set ([] if unavailable). `data` is
+    another version of the set and `light` keeps only id and price: the price
+    history is filled from old versions that way."""
+    if data is None:
+        try:
+            data = _load()
+        except Exception as e:  # noqa: BLE001
+            log.warning("open data unavailable: %s", e)
+            return []
     key = alias or store_id
     for s in data:
         if s.get("n") != key:
@@ -44,9 +47,12 @@ def products(store_id: str, *, alias: str | None = None) -> list[dict]:
             name = clean(p.get("n"))
             if not price or not name:
                 continue
+            link = p.get("l") or ""
+            if light:
+                out.append({"id": link or str(i), "price": round(float(price), 2)})
+                continue
             size = clean(p.get("s"))
             up, unit = unit_price(float(price), size)
-            link = p.get("l") or ""
             out.append({
                 "id": link or str(i),
                 "name": name,
@@ -63,6 +69,7 @@ def products(store_id: str, *, alias: str | None = None) -> list[dict]:
                 "promo": None,
                 "promoEnd": None,
             })
-        log.info("open data: %s -> %d products", key, len(out))
+        if not light:
+            log.info("open data: %s -> %d products", key, len(out))
         return out
     return []
